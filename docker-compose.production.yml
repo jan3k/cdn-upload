@@ -1,0 +1,28 @@
+version: "3.8"
+
+services:
+  backend:
+    ports:
+      - target: 3000
+        published: ${PUBLISHED_PORT:-3000}
+        protocol: tcp
+        mode: host
+    volumes:
+      - ${UPLOADS_VOLUME_HOST_PATH:-./uploads}:/application/uploads
+    environment:
+      - CLIENT_TOKENS=${CLIENT_TOKENS}
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-1}
+      update_config:
+        parallelism: 2
+        order: start-first
+        failure_action: rollback
+        delay: 10s
+      rollback_config:
+        parallelism: 0
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+        window: 120s

@@ -1,0 +1,98 @@
+image: ${CI_IMAGE_REGISTRY}/${CI_IMAGE_NAME}/backend:${CI_IMAGE_TAG}
+
+stages:
+  - pretest
+  - test
+  - build
+  - deploy
+
+
+## TEST
+
+pretest:
+  stage: pretest
+  image: docker:stable
+  only:
+    refs:
+      - merge_requests
+      - master
+    changes:
+      - .gitlab-ci.yml
+      - src/**/*
+      - Dockerfile
+      - package.json
+  variables:
+    CI_IMAGE_REGISTRY: $CI_IMAGE_REGISTRY
+  tags:
+    - docker
+  script:
+    - cp .env.dist .env
+    - echo "Configure container registry login here if your CI requires it"
+    - docker-compose -f docker-compose.yml -f docker-compose.testing.yml config
+    - docker-compose -f docker-compose.yml -f docker-compose.testing.yml build --pull
+    - echo "Push step intentionally left as a placeholder"
+
+# Required for running pipeline on empty files merge requests
+basic-test:
+  stage: test
+  image: node:20-bookworm-slim
+  only:
+    refs:
+      - merge_requests
+      - master
+  script:
+    - echo 1
+
+test-lint:
+  stage: test
+  image: node:20-bookworm-slim
+  only:
+    refs:
+      - merge_requests
+      - master
+    changes:
+      - .gitlab-ci.yml
+      - src/**/*
+      - package.json
+  before_script:
+    - cp .env.dist .env
+    - npm ci
+  script:
+    - npm run lint
+
+
+## BUILD
+
+build:
+  environment:
+    name: production
+  image: docker:stable
+  stage: build
+  only:
+    - master
+  tags:
+    - docker
+  before_script:
+    - echo "$DOT_ENV" > .env
+  script:
+    - docker-compose -f docker-compose.yml config
+    - docker-compose -f docker-compose.yml build --pull
+    - echo "Push built image to your registry here"
+
+
+## DEPLOY
+
+production:
+  environment:
+    name: production
+  image: docker:stable
+  stage: deploy
+  tags:
+    - deploy
+  only:
+    - master
+  before_script:
+    - echo "$DOT_ENV" > .env
+  script:
+    - docker-compose -f docker-compose.yml -f docker-compose.production.yml config > docker-stack.yml
+    - echo "Deploy docker-stack.yml with your platform-specific command here"

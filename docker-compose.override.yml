@@ -1,0 +1,10 @@
+version: "3.8"
+
+services:
+  backend:
+    entrypoint: /application/dev-entrypoint.sh
+    build:
+      target: dev
+    command: "npm run dev"
+    volumes:
+      - .:/application
